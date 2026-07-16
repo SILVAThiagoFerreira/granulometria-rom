@@ -132,6 +132,39 @@ body {
 }
 .filter select:focus { outline: none; border-color: var(--red); }
 .filter--wide select { min-width: 160px; }
+.search-field { display: flex; flex-direction: column; gap: 3px; }
+.search-field > span:first-child {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.search-field__control { position: relative; display: flex; align-items: center; }
+.search-field__control svg {
+  position: absolute;
+  left: 10px;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.8;
+  pointer-events: none;
+}
+.search-field input {
+  width: 178px;
+  height: 31px;
+  padding: 6px 10px 6px 31px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  color: var(--ink);
+  background: var(--surface);
+  font: 12px var(--font);
+  box-shadow: 0 1px 2px rgba(0,0,0,.04);
+}
+.search-field input::placeholder { color: var(--faint); }
+.search-field input:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 2px rgba(226,6,19,.1); }
+.search-field input::-webkit-search-cancel-button { cursor: pointer; }
 .filter-reset {
   align-self: flex-end;
   font-family: var(--font);
@@ -269,6 +302,7 @@ body {
 }
 .chart-block__body { position: relative; min-height: 220px; }
 .chart-block__body--tall { min-height: 260px; }
+canvas { display: block; max-width: 100%; }
 
 .chart-row {
   display: grid;
@@ -341,11 +375,18 @@ body {
   .kpis { grid-template-columns: repeat(2, 1fr); }
   .page-head { flex-direction: column; align-items: flex-start; }
   .filters { justify-content: flex-start; }
+  .search-field input { width: 220px; }
 }
 @media (max-width: 560px) {
   .topbar { padding: 0 16px; }
   .page { width: calc(100% - 24px); padding-top: 16px; }
   .kpis { grid-template-columns: 1fr 1fr; gap: 8px; }
   .filters { gap: 6px; }
-  .filter select { min-width: 0; }
+  .filter, .search-field { flex: 1 1 calc(50% - 6px); min-width: 0; }
+  .filter select, .search-field input { width: 100%; min-width: 0; }
+  .filter--wide { flex-basis: 100%; }
+  .filter-reset { flex: 0 0 auto; }
+  .chart-block, .chart-block--half, .extra-section { padding-left: 12px; padding-right: 12px; }
+  .chart-block__body { min-height: 200px; }
+  .chart-block__body--tall { min-height: 250px; }
 }

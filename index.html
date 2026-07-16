@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="./assets/enaex-favicon.png">
   <meta name="description" content="Granulometria do material desmontado (ROM) — US Vale Verde.">
   <link rel="preconnect" href="https://docs.google.com">
-  <link rel="stylesheet" href="./styles.css?v=7">
+  <link rel="stylesheet" href="./styles.css?v=9">
 </head>
 <body>
   <header class="topbar">
@@ -38,6 +38,13 @@
         <label class="filter filter--wide">
           <span>PLANO</span>
           <select id="filter-plan"></select>
+        </label>
+        <label class="search-field">
+          <span>BUSCAR</span>
+          <span class="search-field__control">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m21 21-4.35-4.35m1.35-5.4a6.75 6.75 0 1 1-13.5 0 6.75 6.75 0 0 1 13.5 0Z"/></svg>
+            <input id="filter-search" type="search" placeholder="Plano, banco ou ano" autocomplete="off" aria-label="Pesquisar dados">
+          </span>
         </label>
         <button id="filter-reset" type="button" class="filter-reset">Limpar</button>
       </div>
@@ -128,6 +135,6 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <script src="./app.js?v=8"></script>
+  <script src="./app.js?v=9"></script>
 </body>
 </html>

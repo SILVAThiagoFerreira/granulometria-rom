@@ -42,6 +42,32 @@ const guideLinePlugin = {
   },
 };
 
+const barValueLabelsPlugin = {
+  id: "barValueLabels",
+  afterDatasetsDraw(chart) {
+    const { ctx, chartArea } = chart;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(chartArea.left, chartArea.top, chartArea.right - chartArea.left, chartArea.bottom - chartArea.top);
+    ctx.clip();
+    chart.data.datasets.forEach((dataset, datasetIndex) => {
+      if (!dataset.showValueLabels || dataset.type === "line") return;
+      const meta = chart.getDatasetMeta(datasetIndex);
+      meta.data.forEach((bar, index) => {
+        const value = dataset.data[index];
+        if (value == null || !bar || !bar.width || !bar.height || Math.min(bar.width, bar.height) < 14) return;
+        const fontSize = Math.max(8, Math.min(11, Math.floor(Math.min(bar.width, bar.height) / 3.2)));
+        ctx.font = `700 ${fontSize}px Segoe UI, Arial, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(fmtInt(value), bar.x, bar.y);
+      });
+    });
+    ctx.restore();
+  },
+};
+
 const norm = (s) =>
   (s || "").toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .toUpperCase().replace(/\s+/g, " ").trim();
@@ -63,6 +89,7 @@ const parseDateCell = (v) => {
 
 let RECORDS = [];
 let CHARTS = {};
+let SEARCH_TERM = "";
 
 async function loadSheet() {
   setStatus("loading", "Carregando dados da planilha…");
@@ -219,8 +246,12 @@ function populateFilters() {
     plans.map((p) => `<option value="${escapeAttr(p)}">${escapeText(p)}</option>`).join("");
 
   [ySel, mSel, bSel, pSel].forEach((s) => (s.onchange = render));
+  const search = document.getElementById("filter-search");
+  if (search) search.oninput = () => { SEARCH_TERM = search.value.trim(); render(); };
   document.getElementById("filter-reset").onclick = () => {
     ySel.value = ""; mSel.value = ""; bSel.value = ""; pSel.value = "";
+    SEARCH_TERM = "";
+    if (search) search.value = "";
     render();
   };
 }
@@ -230,11 +261,14 @@ function filtered() {
   const mo = document.getElementById("filter-month").value;
   const b = document.getElementById("filter-bench").value;
   const p = document.getElementById("filter-plan").value;
+  const q = norm(SEARCH_TERM);
   return RECORDS.filter((r) =>
     (!y || String(r.ano) === y) &&
     (!mo || String(r.mes) === mo) &&
     (!b || String(r.banco) === b) &&
-    (!p || String(r.poligonal) === p)
+    (!p || String(r.poligonal) === p) &&
+    (!q || [r.poligonal, r.banco != null ? `Banco ${r.banco} Bco ${r.banco}` : "", r.ano, r.mes ? meses[r.mes - 1] : ""]
+      .some((value) => norm(value).includes(q)))
   );
 }
 
@@ -282,10 +316,20 @@ function updateActiveFilters() {
       );
     }
   });
+  if (SEARCH_TERM) {
+    chips.push(`<button class="chip" data-search="true" type="button"><span class="chip__k">Busca:</span> <span class="chip__v">${escapeText(SEARCH_TERM)}</span><span class="chip__x" aria-hidden="true">×</span></button>`);
+  }
   box.innerHTML = chips.join("");
   box.style.display = chips.length ? "" : "none";
   box.querySelectorAll(".chip").forEach((btn) => {
     btn.onclick = () => {
+      if (btn.dataset.search) {
+        SEARCH_TERM = "";
+        const search = document.getElementById("filter-search");
+        if (search) search.value = "";
+        render();
+        return;
+      }
       const s = document.getElementById(btn.dataset.id);
       if (s) s.value = "";
       render();
@@ -390,6 +434,7 @@ function renderHist(data) {
         hoverBackgroundColor: hover,
         borderRadius: 3,
         maxBarThickness: 56,
+        showValueLabels: true,
       }],
     },
     options: barOpts("Nº de desmontes"),
@@ -486,6 +531,7 @@ function renderBench(data) {
         backgroundColor: entries.map((e) => (e.mean <= META_D80 ? C.green : C.neutral)),
         hoverBackgroundColor: entries.map((e) => (e.mean <= META_D80 ? "#2b333a" : "#b80510")),
         borderRadius: 3,
+        showValueLabels: true,
       }],
     },
     options: {
@@ -631,6 +677,7 @@ function renderExtraCharts(data) {
           hoverBackgroundColor: "#2b333a",
           borderRadius: 2,
           maxBarThickness: 32,
+          showValueLabels: true,
         }],
       },
       options: {
@@ -769,7 +816,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Merge into the existing defaults (Object.assign) — replacing the whole object
   // would wipe Chart.js's built-in tooltip callbacks and the tooltip would never render.
   Object.assign(Chart.defaults.plugins.tooltip, tooltipBase());
-  Chart.register(guideLinePlugin);
+  Chart.register(guideLinePlugin, barValueLabelsPlugin);
   loadSheet().catch((e) => console.error(e));
   setInterval(() => loadSheet().catch(() => {}), 10 * 60 * 1000);
 });
