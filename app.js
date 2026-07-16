@@ -81,6 +81,45 @@ const barValueLabelsPlugin = {
   },
 };
 
+const linePointLabelsPlugin = {
+  id: "linePointLabels",
+  afterDatasetsDraw(chart) {
+    const { ctx, chartArea } = chart;
+    const placed = [];
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(chartArea.left, chartArea.top, chartArea.right - chartArea.left, chartArea.bottom - chartArea.top);
+    ctx.clip();
+    chart.data.datasets.forEach((dataset, datasetIndex) => {
+      if (!dataset.showPointLabels || dataset.type === "bar") return;
+      const meta = chart.getDatasetMeta(datasetIndex);
+      meta.data.forEach((point, index) => {
+        const value = dataset.data[index];
+        if (value == null || !point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
+        const label = fmtNum(value, 0);
+        ctx.font = "600 7px Segoe UI, Arial, sans-serif";
+        const width = ctx.measureText(label).width;
+        const halfWidth = width / 2 + 2;
+        let x = point.x;
+        let y = point.y - 8;
+        if (y - 4 < chartArea.top + 2) y = point.y + 9;
+        if (x - halfWidth < chartArea.left || x + halfWidth > chartArea.right || y - 4 < chartArea.top || y + 4 > chartArea.bottom) return;
+        const box = { left: x - halfWidth - 3, right: x + halfWidth + 3, top: y - 5, bottom: y + 5 };
+        if (placed.some((other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top)) return;
+        placed.push(box);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "rgba(255,255,255,0.9)";
+        ctx.fillStyle = C.ink;
+        ctx.strokeText(label, x, y);
+        ctx.fillText(label, x, y);
+      });
+    });
+    ctx.restore();
+  },
+};
+
 const norm = (s) =>
   (s || "").toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .toUpperCase().replace(/\s+/g, " ").trim();
@@ -394,6 +433,7 @@ function renderCurve(data) {
         pointHoverRadius: 5,
         tension: 0.35,
         fill: true,
+        showPointLabels: true,
       }],
     },
     options: lineOpts("Abertura (mm)", {
@@ -610,6 +650,7 @@ function renderTrend(data) {
         pointHoverRadius: 6,
         tension: 0.3,
         fill: true,
+        showPointLabels: true,
       }, {
         type: "line",
         label: "Meta 400 mm",
@@ -829,7 +870,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Merge into the existing defaults (Object.assign) — replacing the whole object
   // would wipe Chart.js's built-in tooltip callbacks and the tooltip would never render.
   Object.assign(Chart.defaults.plugins.tooltip, tooltipBase());
-  Chart.register(guideLinePlugin, barValueLabelsPlugin);
+  Chart.register(guideLinePlugin, barValueLabelsPlugin, linePointLabelsPlugin);
   loadSheet().catch((e) => console.error(e));
   setInterval(() => loadSheet().catch(() => {}), 10 * 60 * 1000);
 });
