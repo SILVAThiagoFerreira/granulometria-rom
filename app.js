@@ -86,6 +86,8 @@ const linePointLabelsPlugin = {
   afterDatasetsDraw(chart) {
     const { ctx, chartArea } = chart;
     const placed = [];
+    const width = chartArea.right - chartArea.left;
+    const density = width < 360 ? 3 : width < 500 ? 2 : width < 800 ? 1.5 : 1;
     ctx.save();
     ctx.beginPath();
     ctx.rect(chartArea.left, chartArea.top, chartArea.right - chartArea.left, chartArea.bottom - chartArea.top);
@@ -93,23 +95,47 @@ const linePointLabelsPlugin = {
     chart.data.datasets.forEach((dataset, datasetIndex) => {
       if (!dataset.showPointLabels || dataset.type === "bar") return;
       const meta = chart.getDatasetMeta(datasetIndex);
-      meta.data.forEach((point, index) => {
-        const value = dataset.data[index];
-        if (value == null || !point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
+      const values = dataset.data.map((value) => Number(value));
+      const valid = values.filter(Number.isFinite);
+      const maxIndex = values.indexOf(Math.max(...valid));
+      const minIndex = values.indexOf(Math.min(...valid));
+      const lastIndex = values.length - 1;
+      const candidates = meta.data.map((point, index) => ({ point, index, value: values[index] }))
+        .filter(({ point, value }) => Number.isFinite(value) && point && Number.isFinite(point.x) && Number.isFinite(point.y))
+        .map((candidate) => ({
+          ...candidate,
+          priority: [0, lastIndex, maxIndex, minIndex].includes(candidate.index) ? 3 : 1,
+        }))
+        .sort((a, b) => b.priority - a.priority || a.index - b.index);
+
+      candidates.forEach(({ point, index, value, priority }) => {
+        if (priority < 3 && index % density !== 0) return;
         const label = fmtNum(value, 0);
-        ctx.font = "600 7px Segoe UI, Arial, sans-serif";
-        const width = ctx.measureText(label).width;
-        const halfWidth = width / 2 + 2;
-        let x = point.x;
-        let y = point.y - 8;
-        if (y - 4 < chartArea.top + 2) y = point.y + 9;
-        if (x - halfWidth < chartArea.left || x + halfWidth > chartArea.right || y - 4 < chartArea.top || y + 4 > chartArea.bottom) return;
-        const box = { left: x - halfWidth - 3, right: x + halfWidth + 3, top: y - 5, bottom: y + 5 };
-        if (placed.some((other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top)) return;
+        const fontSize = width < 500 ? 6 : 7;
+        ctx.font = `600 ${fontSize}px Segoe UI, Arial, sans-serif`;
+        const labelWidth = ctx.measureText(label).width;
+        const halfWidth = labelWidth / 2 + 2;
+        const gap = 7;
+        const positions = [
+          { x: point.x, y: point.y - gap },
+          { x: point.x, y: point.y + gap + fontSize },
+          { x: point.x - halfWidth - 4, y: point.y - gap },
+          { x: point.x + halfWidth + 4, y: point.y - gap },
+        ];
+        const pointSafe = { left: point.x - 5, right: point.x + 5, top: point.y - 5, bottom: point.y + 5 };
+        const position = positions.find(({ x, y }) => {
+          const box = { left: x - halfWidth - 3, right: x + halfWidth + 3, top: y - fontSize - 2, bottom: y + fontSize + 2 };
+          return box.left >= chartArea.left && box.right <= chartArea.right && box.top >= chartArea.top && box.bottom <= chartArea.bottom &&
+            !(box.left < pointSafe.right && box.right > pointSafe.left && box.top < pointSafe.bottom && box.bottom > pointSafe.top) &&
+            !placed.some((other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top);
+        });
+        if (!position) return;
+        const { x, y } = position;
+        const box = { left: x - halfWidth - 3, right: x + halfWidth + 3, top: y - fontSize - 2, bottom: y + fontSize + 2 };
         placed.push(box);
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 2;
         ctx.strokeStyle = "rgba(255,255,255,0.9)";
         ctx.fillStyle = C.ink;
         ctx.strokeText(label, x, y);
@@ -437,6 +463,7 @@ function renderCurve(data) {
       }],
     },
     options: lineOpts("Abertura (mm)", {
+      scales: { y: { suggestedMax: Math.max(...means, 0) * 1.12 } },
       plugins: {
         tooltip: tooltipCfg({
           callbacks: {
@@ -663,6 +690,7 @@ function renderTrend(data) {
       }],
     },
     options: lineOpts("D80 médio (mm)", {
+      scales: { y: { suggestedMax: Math.max(...means, META_D80, 0) * 1.12 } },
       plugins: {
         legend: { display: true, position: "bottom", labels: { color: C.text, boxWidth: 12, font: { size: 10 }, padding: 14 } },
       },
@@ -805,7 +833,7 @@ function tooltipBase() {
 }
 function lineOpts(yTitle, extra) {
   const base = baseOpts();
-  return Object.assign({}, base, {
+  const options = Object.assign({}, base, {
     interaction: { mode: "index", intersect: false },
     scales: {
       x: Object.assign({}, scaleTicks(), { grid: { display: false } }),
@@ -814,6 +842,7 @@ function lineOpts(yTitle, extra) {
     elements: { line: { borderJoinStyle: "round" } },
     plugins: Object.assign({}, base.plugins, (extra && extra.plugins) || {}),
   });
+  return extra ? deepMerge(options, { ...extra, plugins: options.plugins }) : options;
 }
 function barOpts(yTitle, extra) {
   const base = baseOpts();
