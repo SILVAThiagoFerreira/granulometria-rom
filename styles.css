@@ -32,34 +32,44 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ---------- Topbar (branca, logo Enaex) ---------- */
+/* ---------- Topbar (padrão Enaex: faixa escura, logo branco, filete vermelho) ---------- */
 .topbar {
+  position: relative;
   display: flex;
   align-items: center;
-  padding: 0 28px;
-  height: 56px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--rule);
-  position: relative;
+  height: 54px;
+  padding: 0 32px 0 44px;
+  background: #38424B;
+  border-bottom: 4px solid #E20613;
+  color: #fff;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
-.topbar__logo { height: 30px; width: auto; }
+.topbar__logo { height: 28px; width: auto; display: block; }
 .topbar__title {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--ink);
-  letter-spacing: 0.02em;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #fff;
   white-space: nowrap;
 }
 .topbar__unit {
   margin-left: auto;
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.08em;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: rgba(255, 255, 255, 0.58);
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .topbar { height: 50px; padding: 0 16px; }
+  .topbar__logo { height: 22px; }
+  .topbar__title { font-size: 16px; }
+  .topbar__unit { font-size: 8px; }
 }
 
 /* ---------- Page ---------- */
@@ -356,7 +366,7 @@ canvas { display: block; max-width: 100%; }
   .active-filters,
   .search-suggestions,
   .to-top { display: none !important; }
-  .topbar { padding: 0; height: auto; margin-bottom: 12px; }
+  .topbar { height: 44px; padding: 0 24px; margin-bottom: 12px; }
   .page { width: 100%; padding: 0; }
   .page-head { margin-bottom: 16px; }
   .kpis { margin-bottom: 24px; }
