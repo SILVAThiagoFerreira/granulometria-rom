@@ -10,13 +10,14 @@ const CSV_URL  = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?form
 const META_D80 = 400;
 
 const C = {
-  green: "#38424B",
+  green: "#3C3F44",
   greenFill: "rgba(56,66,75,0.07)",
-  neutral: "#E20613",
+  neutral: "#B5121B",
   meta: "#c8c6c4",
-  grid: "rgba(56,66,75,0.08)",
+  grid: "transparent",
+  axis: "#C4C7CC",
   text: "#6c747b",
-  ink: "#38424B",
+  ink: "#3C3F44",
 };
 
 const guideLinePlugin = {
@@ -111,7 +112,7 @@ const linePointLabelsPlugin = {
       candidates.forEach(({ point, index, value, priority }) => {
         if (priority < 3 && index % density !== 0) return;
         const label = fmtNum(value, 0);
-        const fontSize = width < 500 ? 6 : 7;
+        const fontSize = width < 500 ? 8 : 9;
         ctx.font = `600 ${fontSize}px Segoe UI, Arial, sans-serif`;
         const labelWidth = ctx.measureText(label).width;
         const halfWidth = labelWidth / 2 + 2;
@@ -501,7 +502,7 @@ function renderHist(data) {
     vals.filter((v) => v >= b.lo && v < b.hi).length
   );
   const colors = buckets.map((b) => (b.hi <= META_D80 + 1 ? C.green : C.neutral));
-  const hover = buckets.map((b) => (b.hi <= META_D80 + 1 ? "#2b333a" : "#b80510"));
+  const hover = buckets.map((b) => (b.hi <= META_D80 + 1 ? "#2F3237" : "#8F0D15"));
 
   buildChart("chart-hist", "bar", {
     type: "bar",
@@ -536,7 +537,7 @@ function renderD80(data) {
           label: "D80 (mm)",
           data: values,
           backgroundColor: colors,
-          hoverBackgroundColor: values.map((v) => (v != null && v <= META_D80 ? "#2b333a" : "#b80510")),
+          hoverBackgroundColor: values.map((v) => (v != null && v <= META_D80 ? "#2F3237" : "#8F0D15")),
           order: 2,
         },
         {
@@ -609,7 +610,7 @@ function renderBench(data) {
         label: "D80 médio (mm)",
         data: entries.map((e) => e.mean),
         backgroundColor: entries.map((e) => (e.mean <= META_D80 ? C.green : C.neutral)),
-        hoverBackgroundColor: entries.map((e) => (e.mean <= META_D80 ? "#2b333a" : "#b80510")),
+        hoverBackgroundColor: entries.map((e) => (e.mean <= META_D80 ? "#2F3237" : "#8F0D15")),
         borderRadius: 3,
         showValueLabels: true,
       }],
@@ -756,7 +757,7 @@ function renderExtraCharts(data) {
         datasets: [{
           data: counts,
           backgroundColor: C.green,
-          hoverBackgroundColor: "#2b333a",
+          hoverBackgroundColor: "#2F3237",
           borderRadius: 2,
           maxBarThickness: 32,
           showValueLabels: true,
@@ -768,8 +769,8 @@ function renderExtraCharts(data) {
         interaction: { mode: "index", intersect: false },
         plugins: { legend: { display: false }, tooltip: tooltipCfg() },
         scales: {
-          x: { ticks: { color: C.text, font: { size: 7 }, maxRotation: 45, autoSkip: true }, border: { color: C.grid } },
-          y: { ticks: { color: C.text, font: { size: 7 } }, border: { color: C.grid }, grid: { color: C.grid } },
+          x: { ticks: { color: C.text, font: { size: 9 }, maxRotation: 45, autoSkip: true }, border: { color: C.axis } },
+          y: { ticks: { color: C.text, font: { size: 9 } }, border: { color: C.axis }, grid: { color: C.grid } },
         },
       },
     });
@@ -815,7 +816,7 @@ function tooltipBase() {
     backgroundColor: "rgba(56,66,75,0.95)",
     titleColor: "#ffffff",
     bodyColor: "#e8e8e8",
-    borderColor: "#38424B",
+    borderColor: "#3C3F44",
     borderWidth: 0,
     padding: 12,
     cornerRadius: 4,
@@ -853,14 +854,14 @@ function barOpts(yTitle, extra) {
   });
 }
 function scaleTicks() {
-  return { ticks: { color: C.text, font: { size: 7 }, maxRotation: 45, autoSkip: true }, border: { color: C.grid } };
+  return { ticks: { color: C.text, font: { size: 9 }, maxRotation: 45, autoSkip: true }, border: { color: C.axis } };
 }
 function scaleY(title) {
   return {
     title: { display: !!title, text: title, color: C.text, font: { size: 8, weight: "bold" } },
-    ticks: { color: C.text, font: { size: 7 } },
+    ticks: { color: C.text, font: { size: 9 } },
     grid: { color: C.grid },
-    border: { color: C.grid },
+    border: { color: C.axis },
   };
 }
 function deepMerge(a, b) {
@@ -893,9 +894,9 @@ document.addEventListener("DOMContentLoaded", () => {
     return;
   }
   Chart.defaults.font.family = "'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif";
-  Chart.defaults.font.size = 7;
+  Chart.defaults.font.size = 9;
   Chart.defaults.color = "#6c747b";
-  Chart.defaults.borderColor = "rgba(56,66,75,0.08)";
+  Chart.defaults.borderColor = "#C4C7CC";
   // Merge into the existing defaults (Object.assign) — replacing the whole object
   // would wipe Chart.js's built-in tooltip callbacks and the tooltip would never render.
   Object.assign(Chart.defaults.plugins.tooltip, tooltipBase());
