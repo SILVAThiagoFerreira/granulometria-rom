@@ -440,40 +440,56 @@ function renderCurve(data) {
   let points = pickCurvePoints(data, minCount);
   if (points.length < 2) { minCount = 1; points = pickCurvePoints(data, 1); }
 
-  const means = points.map((p) => p.mean);
-  const labels = points.map((p) => p.pct + "%");
+  const xy = points.map((p) => ({ x: p.mean, y: p.pct }));
 
   buildChart("chart-curve", "line", {
-    type: "line",
+    type: "scatter",
     data: {
-      labels,
       datasets: [{
-        label: "Abertura média (mm)",
-        data: means,
+        label: "% passante",
+        data: xy,
+        showLine: true,
         borderColor: C.green,
-        backgroundColor: C.greenFill,
+        backgroundColor: "#ffffff",
         borderWidth: 2,
-        pointBackgroundColor: "#ffffff",
-        pointBorderColor: C.green,
-        pointBorderWidth: 1.5,
         pointRadius: 3,
         pointHoverRadius: 5,
-        tension: 0.35,
-        fill: true,
-        showPointLabels: true,
       }],
     },
-    options: lineOpts("Abertura (mm)", {
-      scales: { y: { suggestedMax: Math.max(...means, 0) * 1.12 } },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      layout: { padding: { right: 56, top: 8 } },
+      scales: {
+        x: {
+          type: "logarithmic",
+          title: { display: true, text: "Abertura (mm), escala log", color: C.text, font: { size: 10 } },
+          ticks: { color: C.text, font: { size: 9 }, callback: (v) => (/^[125]/.test(String(v)) ? fmtNum(v, 0) : "") },
+          grid: { color: C.grid },
+          border: { color: C.axis },
+        },
+        y: Object.assign(scaleY("% passante"), { min: 0, max: 105 }),
+      },
       plugins: {
+        legend: { display: false },
         tooltip: tooltipCfg({
           callbacks: {
-            title: (items) => "Passante: " + items[0].label,
-            label: (it) => fmtNum(it.parsed.y, 1) + " mm",
+            label: (it) => "P" + it.parsed.y + ": " + fmtNum(it.parsed.x, 1) + " mm",
           },
         }),
       },
-    }),
+    },
+    plugins: [{
+      id: "curveLabels",
+      afterDatasetsDraw(chart) {
+        const c = chart.ctx;
+        c.save();
+        c.fillStyle = C.text;
+        c.font = "10px Arial";
+        chart.getDatasetMeta(0).data.forEach((pt, i) => c.fillText(fmtNum(xy[i].x, 0) + " mm", pt.x + 6, pt.y + 10));
+        c.restore();
+      },
+    }],
   });
 }
 
