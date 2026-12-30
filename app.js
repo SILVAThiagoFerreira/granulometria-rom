@@ -258,6 +258,7 @@ function buildRecords(table) {
     meta: get("META D80 (MM)"),
     sph: get("SPH INDEX"),
     volume: get("VOLUME (M3)"),
+    ore: get("GRUPO MINERIO"),
   };
 
   const curveCols = [];
@@ -292,6 +293,7 @@ function buildRecords(table) {
       d80: d80 ?? curve[80] ?? null,
       meta: num(cell(f.meta)) || META_D80,
       sph: num(cell(f.sph)),
+      ore: String(cell(f.ore) ?? "").trim(),
       curve,
     });
   }
@@ -364,6 +366,7 @@ function metricVals(data, pct) {
 function render() {
   const data = filtered();
   renderKpis(data);
+  renderOre(data);
   renderCurve(data);
   renderHist(data);
   renderD80(data);
@@ -433,6 +436,86 @@ function renderKpis(data) {
   document.getElementById("kpi-conf-hint").textContent = `${fmtInt(conf)} de ${fmtInt(d80s.length)} dentro da meta`;
   document.getElementById("kpi-mass").textContent = fmtNum(mass / 1000, 0) + " kt";
   document.getElementById("kpi-mass-hint").textContent = fmtInt(mass) + " t desmontadas";
+}
+
+/* Minério desmontado: etapas com o mesmo "GRUPO MINÉRIO" viram uma barra (média do P80). */
+function oreGroups(data) {
+  const map = new Map();
+  data.forEach((r) => {
+    if (!r.ore || r.d80 == null || !r.ano) return;
+    const key = r.ano + "|" + r.ore;
+    const time = r.date ? Date.UTC(r.date.y, r.date.mo - 1, r.date.d) : Infinity;
+    const g = map.get(key) || { label: r.ore, year: r.ano, values: [], time: Infinity };
+    g.values.push(r.d80);
+    g.time = Math.min(g.time, time);
+    map.set(key, g);
+  });
+  return [...map.values()]
+    .map((g) => ({ ...g, p80: g.values.reduce((a, b) => a + b, 0) / g.values.length }))
+    .sort((a, b) => a.time - b.time);
+}
+
+function renderOre(data) {
+  const all = oreGroups(data);
+  const year = all.length ? Math.max(...all.map((g) => g.year)) : null;
+  const groups = all.filter((g) => g.year === year);
+  const mean = groups.length ? groups.reduce((a, g) => a + g.p80, 0) / groups.length : 0;
+  document.getElementById("title-ore").textContent =
+    "Granulometria em minério desmontado" + (year ? " - " + year : "");
+  document.getElementById("sub-ore").textContent = groups.length
+    ? `P80 por desmonte · faixa 200–400 mm · média = ${fmtNum(mean, 0)} mm`
+    : "Sem desmontes de minério no filtro";
+  const box = document.querySelector(".chart-scroll__inner");
+  box.style.minWidth = Math.max(0, groups.length * 25 + 90) + "px";
+
+  const line = (label, value, color, dash, extra) => ({
+    type: "line", label, data: groups.map(() => value), borderColor: color, backgroundColor: color,
+    borderWidth: 2, borderDash: dash, pointRadius: 0, order: 1, ...extra,
+  });
+
+  buildChart("chart-ore", "bar", {
+    data: {
+      labels: groups.map((g) => g.label),
+      datasets: [
+        { type: "bar", label: "P80 (mm)", data: groups.map((g) => g.p80), backgroundColor: "#407050", order: 2 },
+        line("Range P80 (mm)", 400, "#262626", [], { pointRadius: 3, pointStyle: "rectRot" }),
+        line("Referência 200 mm", 200, "#999999", [7, 5]),
+        line(`Média = ${fmtNum(mean, 0)} mm`, mean, "#E20613", [7, 5]),
+      ],
+    },
+    options: {
+      ...barOpts("P80 (mm)"),
+      layout: { padding: { top: 18 } },
+      scales: { x: { ...scaleTicks(), grid: { display: false } }, y: { ...scaleY("P80 (mm)"), beginAtZero: true, suggestedMax: 480, ticks: { color: C.text, stepSize: 200 } } },
+      plugins: {
+        legend: { display: true, position: "bottom", labels: { color: C.text, boxWidth: 18, font: { size: 10 }, padding: 14, sort: (a, b) => a.datasetIndex - b.datasetIndex } },
+        tooltip: tooltipCfg({ callbacks: { label: (it) => `${it.dataset.type === "bar" ? "P80 (mm)" : it.dataset.label}: ${fmtNum(it.parsed.y, 0)}` } }),
+      },
+    },
+    plugins: [{
+      id: "oreLabels",
+      afterDatasetsDraw(chart) {
+        const c = chart.ctx;
+        c.save();
+        c.font = "300 9px Roboto, Arial, sans-serif";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        chart.getDatasetMeta(0).data.forEach((bar, i) => {
+          const text = fmtNum(groups[i].p80, 0);
+          c.beginPath();
+          c.ellipse(bar.x, bar.y - 9, 13, 8, 0, 0, Math.PI * 2);
+          c.fillStyle = "#ffffff";
+          c.fill();
+          c.lineWidth = 1;
+          c.strokeStyle = "#1a1a1a";
+          c.stroke();
+          c.fillStyle = "#1a1a1a";
+          c.fillText(text, bar.x, bar.y - 8.5);
+        });
+        c.restore();
+      },
+    }],
+  });
 }
 
 function renderCurve(data) {

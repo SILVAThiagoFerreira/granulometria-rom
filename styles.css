@@ -398,3 +398,5 @@ canvas { display: block; max-width: 100%; }
   .chart-block__body { min-height: 200px; }
   .chart-block__body--tall { min-height: 250px; }
 }
+
+.chart-scroll{overflow-x:auto}
