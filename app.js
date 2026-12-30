@@ -259,6 +259,7 @@ function buildRecords(table) {
     sph: get("SPH INDEX"),
     volume: get("VOLUME (M3)"),
     ore: get("GRUPO MINERIO"),
+    oreCurve: get("CURVA MINERIO"),
   };
 
   const curveCols = [];
@@ -294,6 +295,7 @@ function buildRecords(table) {
       meta: num(cell(f.meta)) || META_D80,
       sph: num(cell(f.sph)),
       ore: String(cell(f.ore) ?? "").trim(),
+      oreCurve: norm(cell(f.oreCurve)) === "SIM",
       curve,
     });
   }
@@ -367,6 +369,7 @@ function render() {
   const data = filtered();
   renderKpis(data);
   renderOre(data);
+  renderOreCurve(data);
   renderCurve(data);
   renderHist(data);
   renderD80(data);
@@ -511,6 +514,114 @@ function renderOre(data) {
           c.stroke();
           c.fillStyle = "#1a1a1a";
           c.fillText(text, bar.x, bar.y - 8.5);
+        });
+        c.restore();
+      },
+    }],
+  });
+}
+
+/* Curvas das amostras de minério (coluna "CURVA MINÉRIO" = SIM), no formato da apresentação de metas. */
+const ORE_PCTS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+const median = (list) => {
+  const s = [...list].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+function renderOreCurve(data) {
+  const all = data.filter((r) => r.oreCurve && r.ano);
+  const year = all.length ? Math.max(...all.map((r) => r.ano)) : null;
+  const samples = all.filter((r) => r.ano === year);
+  document.getElementById("title-ore-curve").textContent =
+    "Granulometria em Minério Desmontado" + (year ? " em " + year : "");
+  document.getElementById("sub-ore-curve").textContent = samples.length
+    ? `Passante acumulado por tamanho de fragmento · ${samples.length} amostras`
+    : "Sem amostras de minério no filtro";
+
+  const points = (get) => ORE_PCTS.map((p) => ({ x: get(p), y: p })).filter((pt) => pt.x > 0);
+  const medianPts = points((p) => {
+    const v = samples.map((r) => r.curve[p]).filter((x) => x > 0);
+    return v.length ? median(v) : 0;
+  });
+  const path = (label, pts, color, width, extra) => ({
+    label, data: pts, showLine: true, borderColor: color, backgroundColor: color,
+    borderWidth: width, pointRadius: 0, pointHoverRadius: 0, ...extra,
+  });
+
+  buildChart("chart-ore-curve", "scatter", {
+    type: "scatter",
+    data: {
+      datasets: [
+        path("Curva mediana das amostras", medianPts, "#407050", 3, { pointRadius: 4, pointHoverRadius: 6, order: 1 }),
+        path("400mm", [{ x: 400, y: 0 }, { x: 400, y: 100 }], "#BF9000", 2, { borderDash: [7, 6], order: 2 }),
+        path("200mm", [{ x: 200, y: 0 }, { x: 200, y: 100 }], "#595959", 2, { borderDash: [7, 6], order: 2 }),
+        path("80% passante", [{ x: 1, y: 80 }, { x: 3000, y: 80 }], "#A6A6A6", 1, { borderDash: [2, 2], order: 3, hidden: false }),
+        ...samples.map((r) => path(`${r.poligonal} (${r.date ? String(r.date.d).padStart(2, "0") + "/" + String(r.date.mo).padStart(2, "0") + "/" + r.date.y : r.ano})`,
+          points((p) => r.curve[p]), "#B4B4B4", 1, { order: 4, sample: true })),
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: "nearest", intersect: false },
+      layout: { padding: { top: 12 } },
+      scales: {
+        x: {
+          type: "logarithmic", min: 1, max: 3000,
+          title: { display: true, text: "Tamanho do fragmento (mm), logarítmica", color: C.text, font: { size: 10 } },
+          ticks: { color: C.text, autoSkip: false, maxRotation: 0, callback: (v) => ([1, 10, 100, 1000].includes(v) ? fmtInt(v) : "") },
+          grid: { color: (ctx) => ([1, 10, 100, 1000].includes(ctx.tick && ctx.tick.value) ? "#D9D9D9" : "#EFEFEF") },
+        },
+        y: { ...scaleY("Passante acumulado"), min: 0, max: 100, ticks: { color: C.text, stepSize: 20, callback: (v) => v + "%" }, grid: { color: "#D9D9D9" } },
+      },
+      plugins: {
+        legend: {
+          display: true, position: "bottom",
+          labels: {
+            color: C.text, boxWidth: 30, boxHeight: 1, font: { size: 10 }, padding: 14,
+            generateLabels: (chart) => {
+              const items = Chart.defaults.plugins.legend.labels.generateLabels(chart);
+              const sample = items.find((it) => chart.data.datasets[it.datasetIndex].sample);
+              if (sample) sample.text = "Amostras individuais (cada curva = 1 amostra)";
+              const fixed = items.filter((it) => it.datasetIndex < 3);
+              return sample ? [sample, ...fixed] : fixed;
+            },
+          },
+          onClick: () => {},
+        },
+        tooltip: tooltipCfg({
+          callbacks: {
+            title: (items) => items[0].dataset.label,
+            label: (it) => `P${it.parsed.y}: ${fmtNum(it.parsed.x, 0)} mm`,
+          },
+          filter: (it, i) => i === 0,
+        }),
+      },
+    },
+    plugins: [{
+      id: "oreCurveLabels",
+      afterDatasetsDraw(chart) {
+        const c = chart.ctx;
+        const { x, y } = chart.scales;
+        c.save();
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.font = "400 10px Roboto, Arial, sans-serif";
+        c.fillStyle = "#595959";
+        c.fillText("200mm", x.getPixelForValue(200) - 24, y.getPixelForValue(6));
+        c.fillStyle = "#BF9000";
+        c.fillText("400mm", x.getPixelForValue(400) + 24, y.getPixelForValue(6));
+        chart.getDatasetMeta(0).data.forEach((pt, i) => {
+          c.beginPath();
+          c.ellipse(pt.x - 24, pt.y, 17, 9, 0, 0, Math.PI * 2);
+          c.fillStyle = "#ffffff";
+          c.fill();
+          c.lineWidth = 1;
+          c.strokeStyle = "#1a1a1a";
+          c.stroke();
+          c.fillStyle = "#407050";
+          c.fillText(medianPts[i].y + "%", pt.x - 24, pt.y + 0.5);
         });
         c.restore();
       },

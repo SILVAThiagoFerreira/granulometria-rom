@@ -400,3 +400,4 @@ canvas { display: block; max-width: 100%; }
 }
 
 .chart-scroll{overflow-x:auto}
+.chart-block__body--curve{height:460px}
